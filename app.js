@@ -106,30 +106,36 @@ const SC = {
     { k: 'st', l: 'Sólidos totais (%)', t: 'num' }, { k: 'obs', l: 'Observações', t: 'area' }] },
   plantios: { nome: 'plantio', f: [
     { k: 'talhao', l: 'Talhão / área', req: 1 }, { k: 'cultura', l: 'Cultura', t: 'sel', o: ['Soja', 'Milho', 'Milho safrinha', 'Milho silagem', 'Outro'], req: 1 },
-    { k: 'safra', l: 'Safra', def: safraAtual }, { k: 'area', l: 'Área (ha)', t: 'num', req: 1 },
+    { k: 'safra', l: 'Safra', def: safraAtual }, { k: 'area', l: 'Área (ha)', t: 'num' },
     { k: 'variedade', l: 'Variedade / híbrido' }, { k: 'populacao', l: 'População (plantas/ha)', t: 'num' },
     { k: 'plantio', l: 'Data de plantio', t: 'date' }, { k: 'colheitaPrev', l: 'Colheita prevista', t: 'date' },
     { k: 'colheita', l: 'Data da colheita', t: 'date' }, { k: 'producao', l: 'Produção (sacas de 60 kg)', t: 'num' },
     { k: 'status', l: 'Situação', t: 'sel', o: ['Planejado', 'Plantado', 'Em desenvolvimento', 'Colhido'] },
     { k: 'fotos', l: 'Fotos', t: 'fotos' }, { k: 'obs', l: 'Observações', t: 'area' }] },
-  aplicacoes: { nome: 'adubação / aplicação', f: [
-    { k: 'plantioId', l: 'Plantio / talhão', t: 'ref', ref: 'plantios', req: 1 },
-    { k: 'data', l: 'Data', t: 'date', req: 1, def: hoje },
+  aplicacoes: { nome: 'aplicação na lavoura', f: [
+    { k: 'talhao', l: 'Área / talhão (ex.: Área do açude)', req: 1, list: talhoes },
+    { k: 'data', l: 'Data da aplicação', t: 'date', req: 1, def: hoje },
+    { k: 'plantioId', l: 'Plantio da área (opcional)', t: 'ref', ref: 'plantios' },
     { k: 'insumoId', l: 'Produto do estoque (opcional)', t: 'ref', ref: 'insumos' },
     { k: 'produto', l: 'Produto', req: 1 },
-    { k: 'tipo', l: 'Tipo', t: 'sel', o: ['Fertilizante de base', 'Adubo de cobertura', 'Foliar', 'Calcário', 'Gesso', 'Inoculante', 'Tratamento de semente', 'Dessecação', 'Herbicida', 'Inseticida', 'Fungicida', 'Semente', 'Outro'] },
+    { k: 'tipo', l: 'Tipo', t: 'sel', o: ['Fertilizante de base', 'Adubo de cobertura', 'Foliar', 'Calcário', 'Gesso', 'Inoculante', 'Tratamento de semente', 'Dessecação', 'Herbicida', 'Inseticida', 'Fungicida', 'Acaricida', 'Nematicida', 'Adjuvante / óleo', 'Semente', 'Outro'] },
+    { k: 'alvo', l: 'Para combater (praga, doença ou mato)', show: v => DEF.includes(v.tipo) },
     { k: 'formula', l: 'Fórmula NPK (ex.: 04-14-08)' }, { k: 'dose', l: 'Dose por hectare', t: 'num' },
     { k: 'unidade', l: 'Unidade', t: 'sel', o: ['kg/ha', 'L/ha', 't/ha', 'g/ha', 'mL/ha', 'sc/ha', 'un/ha'] },
-    { k: 'areaAplic', l: 'Área aplicada (ha)', t: 'num' }, { k: 'custo', l: 'Custo total (R$)', t: 'num' },
+    { k: 'areaAplic', l: 'Área aplicada (ha)', t: 'num' },
+    { k: 'calda', l: 'Volume de calda (L/ha)', t: 'num', show: v => DEF.includes(v.tipo) },
+    { k: 'carencia', l: 'Carência / intervalo de segurança (dias)', t: 'num', show: v => DEF.includes(v.tipo) },
+    { k: 'custo', l: 'Custo total (R$)', t: 'num' },
     { k: 'responsavel', l: 'Quem aplicou' }, { k: 'clima', l: 'Clima / condições' },
     { k: '_desc', l: 'Descontar do estoque (dose × área)', t: 'bool', newOnly: 1, def: () => true, show: v => !!v.insumoId },
     { k: 'obs', l: 'Observações', t: 'area' }],
-    calc: v => { const t = (+v.dose || 0) * (+v.areaAplic || 0); return t ? `Total aplicado: <b>${num(t, 2)} ${esc((v.unidade || '').replace('/ha', ''))}</b>` : ''; },
+    calc: v => { const t = (+v.dose || 0) * (+v.areaAplic || 0); return [t ? `Total aplicado: <b>${num(t, 2)} ${esc((v.unidade || '').replace('/ha', ''))}</b>` : '', +v.carencia && v.data ? `Não colher antes de <b>${dt(addDays(v.data, +v.carencia))}</b>` : ''].filter(Boolean).join(' · '); },
     after(r, isNew) {
       if (isNew && r._desc && r.insumoId && r.dose && r.areaAplic) { const i = get('insumos', r.insumoId); if (i) save('insumos', { ...i, quantidade: Math.round(((+i.quantidade || 0) - r.dose * r.areaAplic) * 100) / 100 }); }
     } },
   pragas: { nome: 'praga / doença', f: [
-    { k: 'plantioId', l: 'Plantio / talhão', t: 'ref', ref: 'plantios', req: 1 }, { k: 'data', l: 'Data', t: 'date', req: 1, def: hoje },
+    { k: 'talhao', l: 'Área / talhão', req: 1, list: talhoes }, { k: 'data', l: 'Data', t: 'date', req: 1, def: hoje },
+    { k: 'plantioId', l: 'Plantio da área (opcional)', t: 'ref', ref: 'plantios' },
     { k: 'tipo', l: 'Tipo', t: 'sel', o: ['Praga', 'Doença', 'Planta daninha', 'Deficiência nutricional', 'Outro'] },
     { k: 'nome', l: 'O que foi encontrado (ex.: percevejo, ferrugem)', req: 1 },
     { k: 'nivel', l: 'Nível', t: 'sel', o: ['Baixo', 'Médio', 'Alto'] }, { k: 'estadio', l: 'Estádio da lavoura (ex.: V4, R5)' },
@@ -214,10 +220,27 @@ function leiteVaca(aid, dias = 7) {
   return { total: t, dias: n, media: n ? t / n : 0 };
 }
 
+/* ================= áreas da lavoura ================= */
+const DEF = ['Dessecação', 'Herbicida', 'Inseticida', 'Fungicida', 'Acaricida', 'Nematicida', 'Tratamento de semente', 'Adjuvante / óleo'];
+const norm = t => String(t || '').trim().toLowerCase();
+const talhaoOf = x => (x.talhao || get('plantios', x.plantioId)?.talhao || '').trim();
+function talhoes() {
+  const m = new Map(); const add = n => { n = String(n || '').trim(); if (n && !m.has(norm(n))) m.set(norm(n), n); };
+  S.plantios.forEach(p => add(p.talhao)); S.aplicacoes.forEach(a => add(talhaoOf(a))); S.pragas.forEach(x => add(talhaoOf(x)));
+  return [...m.values()].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+}
+const daArea = (lista, nome) => lista.filter(x => norm(talhaoOf(x)) === norm(nome));
+const plantioDe = (nome, data) => S.plantios.find(p => norm(p.talhao) === norm(nome) && p.safra === safraDe(data || hoje()));
+function carenciaArea(nome) {
+  let r = null;
+  for (const a of daArea(S.aplicacoes, nome)) if (+a.carencia > 0 && a.data) { const fim = addDays(a.data, +a.carencia); if (diff(fim) >= 0 && (!r || fim > r.fim)) r = { fim, produto: a.produto }; }
+  return r;
+}
+
 /* ================= financeiro automático ================= */
 function lancAuto() {
   const r = [];
-  for (const a of S.aplicacoes) if (+a.custo) { const p = get('plantios', a.plantioId); r.push({ tipo: 'Despesa', data: a.data, categoria: 'Insumos lavoura', descricao: `${a.produto} · ${p ? p.talhao : ''}`, valor: +a.custo, src: 'aplicacoes', id: a.id }); }
+  for (const a of S.aplicacoes) if (+a.custo) { const p = get('plantios', a.plantioId); r.push({ tipo: 'Despesa', data: a.data, categoria: 'Insumos lavoura', descricao: `${a.produto} · ${talhaoOf(a)}`, valor: +a.custo, src: 'aplicacoes', id: a.id }); }
   for (const s of S.sanidade) if (+s.custo) { const an = get('animais', s.animalId); r.push({ tipo: 'Despesa', data: s.data, categoria: 'Sanidade animal', descricao: `${s.produto} · ${an ? an.nome : ''}`, valor: +s.custo, src: 'sanidade', id: s.id }); }
   for (const e of S.reproducao) if (+e.custo) { const an = get('animais', e.animalId); r.push({ tipo: 'Despesa', data: e.data, categoria: 'Reprodução', descricao: `${e.tipo} · ${an ? an.nome : ''}`, valor: +e.custo, src: 'reproducao', id: e.id }); }
   for (const m of S.maqreg) if (+m.valor) { const mq = get('maquinas', m.maquinaId); r.push({ tipo: 'Despesa', data: m.data, categoria: 'Máquinas e combustível', descricao: `${m.tipo} · ${mq ? mq.nome : ''}`, valor: +m.valor, src: 'maqreg', id: m.id }); }
@@ -244,7 +267,7 @@ const TABS = {
   inicio: { l: 'Início', subs: [] },
   animais: { l: 'Animais', subs: [['rebanho', 'Rebanho'], ['reproducao', 'Reprodução'], ['sanidade', 'Vacinas e remédios']] },
   leite: { l: 'Leite', subs: [['ordenha', 'Ordenha'], ['laticinio', 'Laticínio'], ['qualidade', 'Qualidade']] },
-  lavoura: { l: 'Lavoura', subs: [['plantios', 'Plantios'], ['aplicacoes', 'Adubação'], ['pragas', 'Pragas'], ['vendas', 'Vendas']] },
+  lavoura: { l: 'Lavoura', subs: [['areas', 'Áreas'], ['plantios', 'Plantios'], ['aplicacoes', 'Aplicações'], ['pragas', 'Pragas'], ['vendas', 'Vendas']] },
   gestao: { l: 'Gestão', subs: [['financeiro', 'Financeiro'], ['estoque', 'Estoque'], ['maquinas', 'Máquinas'], ['relatorios', 'Relatórios'], ['familia', 'Família e conta']] }
 };
 let view = 'inicio', sub = '', q = '', filt = '';
@@ -286,7 +309,7 @@ function field(f, val, v, isNew) {
   else if (f.t === 'area') inp = `<textarea id="${id}" name="${f.k}">${esc(val)}</textarea>`;
   else if (f.t === 'bool') return `<label class="full ck" data-k="${f.k}"><input type="checkbox" id="${id}" name="${f.k}"${val ? ' checked' : ''}> ${esc(f.l)}</label>`;
   else if (f.t === 'fotos') { FORM.fotos = [...(val || [])]; return `<div class="full lbl" data-k="${f.k}">${esc(f.l)}<div class="fotos" id="fotos"></div></div>`; }
-  else { const ty = { date: 'date', month: 'month', num: 'number' }[f.t] || 'text'; inp = `<input id="${id}" name="${f.k}" type="${ty}"${f.t === 'num' ? ' step="any" inputmode="decimal"' : ''} value="${esc(val)}"${r}>`; }
+  else { const ty = { date: 'date', month: 'month', num: 'number' }[f.t] || 'text'; inp = `<input id="${id}" name="${f.k}" type="${ty}"${f.t === 'num' ? ' step="any" inputmode="decimal"' : ''}${f.list ? ` list="dl_${f.k}" autocomplete="off"` : ''} value="${esc(val)}"${r}>${f.list ? `<datalist id="dl_${f.k}">${f.list().map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}`; }
   return `<label class="${f.t === 'area' ? 'full ' : ''}lbl" data-k="${f.k}">${lb}${inp}</label>`;
 }
 function formVals() {
@@ -366,9 +389,13 @@ function form(c, o, preset = {}, opt = {}) {
 }
 function hooks(c, name, fm) {
   const E = fm.elements;
+  if ((c === 'aplicacoes' || c === 'pragas') && (name === 'talhao' || name === 'data') && !E.plantioId.value) {
+    const p = plantioDe(E.talhao.value, E.data.value); if (p) { E.plantioId.value = p.id; if (c === 'aplicacoes' && !E.areaAplic.value && p.area) E.areaAplic.value = p.area; }
+  }
+  if (c === 'pragas' && name === 'plantioId') { const p = get('plantios', E.plantioId.value); if (p) E.talhao.value = p.talhao || ''; }
   if (c === 'aplicacoes') {
     if (name === 'insumoId') { const i = get('insumos', E.insumoId.value); if (i) { E.produto.value = i.nome || ''; if (i.formula) E.formula.value = i.formula; const map = { 'Fertilizante': 'Fertilizante de base', 'Calcário / Gesso': 'Calcário', 'Herbicida': 'Herbicida', 'Inseticida': 'Inseticida', 'Fungicida': 'Fungicida', 'Semente': 'Semente', 'Inoculante': 'Inoculante' }; if (map[i.tipo]) E.tipo.value = map[i.tipo]; const u = { kg: 'kg/ha', t: 't/ha', sc: 'sc/ha', L: 'L/ha', un: 'un/ha' }[i.unidade]; if (u) E.unidade.value = u; } }
-    if (name === 'plantioId') { const p = get('plantios', E.plantioId.value); if (p && !E.areaAplic.value) E.areaAplic.value = p.area || ''; }
+    if (name === 'plantioId') { const p = get('plantios', E.plantioId.value); if (p) { E.talhao.value = p.talhao || ''; if (!E.areaAplic.value) E.areaAplic.value = p.area || ''; } }
     if (name === 'custo') E.custo.dataset.t = 1;
     if (['insumoId', 'dose', 'areaAplic', 'plantioId'].includes(name) && !E.custo.dataset.t) { const i = get('insumos', E.insumoId.value), d = +E.dose.value, a = +E.areaAplic.value; if (i && +i.custoUnit && d && a) E.custo.value = (d * a * i.custoUnit).toFixed(2); }
   }
@@ -412,6 +439,7 @@ function alertas() {
     if (isN(i.minimo) && +i.quantidade <= +i.minimo) A.push({ p: 3, c: 'w', t: `Estoque baixo: ${i.nome}`, s: `${num(i.quantidade, 2)} ${i.unidade || ''} (mínimo ${num(i.minimo, 2)})`, go: `in:${i.id}` });
     if (i.validade && diff(i.validade) <= 60 && +i.quantidade > 0) A.push({ p: 3, c: diff(i.validade) < 0 ? 'r' : 'w', t: `${diff(i.validade) < 0 ? 'Vencido' : 'Vence logo'}: ${i.nome}`, s: dt(i.validade), go: `in:${i.id}` });
   }
+  for (const n of talhoes()) { const c = carenciaArea(n); if (c) A.push({ p: 1, c: 'w', t: `Carência na ${n}`, s: `${c.produto} · não colher antes de ${dt(c.fim)}`, go: `ar:${n}` }); }
   for (const f of S.financeiro) if (f.situacao === 'Em aberto' && f.vencimento && diff(f.vencimento) <= 7) A.push({ p: 1, c: diff(f.vencimento) < 0 ? 'r' : 'w', t: `${f.tipo === 'Receita' ? 'A receber' : 'A pagar'}: ${f.descricao}`, s: `${brl(f.valor)} · ${dt(f.vencimento)} (${quando(diff(f.vencimento))})`, go: `fi:${f.id}` });
   return A.sort((a, b) => a.p - b.p);
 }
@@ -425,7 +453,7 @@ function vInicio() {
   const A = alertas(); const vazioTudo = !COLS.some(c => S[c].length);
   return `${vazioTudo ? `<div class="card hello"><h3>Bem-vindos!</h3><p>Comecem cadastrando os animais, os plantios e o que tem no estoque. Tudo o que um da família anotar aparece para os outros.</p><div class="chips"><button class="btn" data-new="animais">+ Animal</button><button class="btn" data-new="plantios">+ Plantio</button><button class="btn sec" data-new="insumos">+ Insumo</button></div></div>` : ''}
   ${instalarBanner()}
-  <div class="quick"><button class="qb" data-go="leite/ordenha">${icon('leite')}Anotar ordenha</button><button class="qb" data-new="sanidade">${icon('animais')}Vacina / remédio</button><button class="qb" data-new="reproducao">${icon('animais')}Cio, inseminação, parto</button><button class="qb" data-new="aplicacoes">${icon('lavoura')}Adubação</button><button class="qb" data-new="financeiro">${icon('gestao')}Gasto / receita</button></div>
+  <div class="quick"><button class="qb" data-go="leite/ordenha">${icon('leite')}Anotar ordenha</button><button class="qb" data-new="sanidade">${icon('animais')}Vacina / remédio</button><button class="qb" data-new="reproducao">${icon('animais')}Cio, inseminação, parto</button><button class="qb" data-new="aplicacoes">${icon('lavoura')}Aplicação na lavoura</button><button class="qb" data-new="financeiro">${icon('gestao')}Gasto / receita</button></div>
   <div class="kpi">
     <div class="card"><b>${num(lHoje ? leiteTotal(lHoje) : lOntem ? leiteTotal(lOntem) : 0, 1)} L</b><span>leite ${lHoje ? 'hoje' : 'ontem'} · média 7 dias ${num(media7, 1)} L</span></div>
     <div class="card"><b>${lact.length}</b><span>vacas em lactação · ${at.length} animais ativos</span></div>
@@ -546,7 +574,7 @@ function vQualidade() {
 }
 
 /* ================= LAVOURA ================= */
-const safrasList = () => [...new Set([safraAtual(), ...S.plantios.map(p => p.safra).filter(Boolean)])].sort().reverse();
+const safrasList = () => [...new Set([safraAtual(), ...S.plantios.map(p => p.safra).filter(Boolean), ...[...S.aplicacoes, ...S.pragas].filter(x => x.data).map(x => safraDe(x.data)), ...S.vendas.map(v => v.safra).filter(Boolean)])].sort().reverse();
 function vPlantios() {
   const sf = filt || safraAtual();
   const list = S.plantios.filter(p => (p.safra || '') === sf && match(p)).sort((a, b) => (a.talhao || '').localeCompare(b.talhao || '', 'pt', { numeric: true }));
@@ -555,7 +583,7 @@ function vPlantios() {
   <p class="mut">${list.length} talhões · soja ${num(tot('Soja'), 2)} ha · milho ${num(tot('Milho'), 2)} ha</p>
   <div class="grid">${list.length ? list.map(p => { const ap = S.aplicacoes.filter(a => a.plantioId === p.id), c = sum(ap, a => a.custo), d = p.plantio && !p.colheita ? -diff(p.plantio) : null, pr = S.pragas.filter(x => x.plantioId === p.id).sort(byDateDesc('data'))[0];
     return `<button class="it card col" data-open="pl:${esc(p.id)}"><div class="row"><h3>${esc(p.talhao)}</h3>${tag(p.cultura || '—', (p.cultura || '').startsWith('Soja') ? 'ok' : 'w')}</div>
-    <small class="mut">${num(p.area, 2)} ha${p.variedade ? ' · ' + esc(p.variedade) : ''}<br>${p.plantio ? 'Plantado ' + dt(p.plantio) + (d != null && d >= 0 ? ` (${d} dias)` : '') : 'Plantio não informado'}${p.status ? ' · ' + esc(p.status) : ''}<br>${ap.length} aplicações · ${brl(c)}${p.area && c ? ' (' + brl(c / p.area) + '/ha)' : ''}${p.producao && p.area ? `<br><b>${num(p.producao / p.area, 1)} sc/ha</b>` : ''}${pr ? `<br>Última praga: ${esc(pr.nome)} (${esc(pr.nivel || '')}) ${dt(pr.data)}` : ''}</small></button>`; }).join('') : vazio('Nenhum plantio nesta safra.')}</div>`;
+    <small class="mut">${p.area ? num(p.area, 2) + ' ha' : 'Área não informada'}${p.variedade ? ' · ' + esc(p.variedade) : ''}<br>${p.plantio ? 'Plantado ' + dt(p.plantio) + (d != null && d >= 0 ? ` (${d} dias)` : '') : 'Plantio não informado'}${p.status ? ' · ' + esc(p.status) : ''}<br>${ap.length} aplicações · ${brl(c)}${p.area && c ? ' (' + brl(c / p.area) + '/ha)' : ''}${p.producao && p.area ? `<br><b>${num(p.producao / p.area, 1)} sc/ha</b>` : ''}${pr ? `<br>Última praga: ${esc(pr.nome)} (${esc(pr.nivel || '')}) ${dt(pr.data)}` : ''}</small></button>`; }).join('') : vazio('Nenhum plantio nesta safra.')}</div>`;
 }
 function plantioDetail(id) {
   const p = get('plantios', id); if (!p) return closeSheet();
@@ -566,32 +594,70 @@ function plantioDetail(id) {
   const back = () => plantioDetail(id);
   openSheet(`<h2>${esc(p.talhao)} · ${esc(p.cultura || '')}</h2>
   ${(p.fotos || []).length ? `<div class="gal">${p.fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>` : ''}
-  <dl class="dl"><dt>Safra</dt><dd>${esc(p.safra || '—')}</dd><dt>Área</dt><dd>${num(p.area, 2)} ha</dd><dt>Variedade</dt><dd>${esc(p.variedade || '—')}${p.populacao ? ' · ' + num(p.populacao) + ' pl/ha' : ''}</dd>
+  <dl class="dl"><dt>Safra</dt><dd>${esc(p.safra || '—')}</dd><dt>Área</dt><dd>${p.area ? num(p.area, 2) + ' ha' : '—'}</dd><dt>Variedade</dt><dd>${esc(p.variedade || '—')}${p.populacao ? ' · ' + num(p.populacao) + ' pl/ha' : ''}</dd>
   <dt>Plantio</dt><dd>${dt(p.plantio) || '—'}</dd><dt>Colheita</dt><dd>${dt(p.colheita) || (p.colheitaPrev ? 'prevista ' + dt(p.colheitaPrev) : '—')}</dd>
   ${p.producao ? `<dt>Produção</dt><dd>${num(p.producao)} sc${prod ? ' · <b>' + num(prod, 1) + ' sc/ha</b>' : ''}</dd>` : ''}
   <dt>Custo de insumos</dt><dd>${brl(custo)}${p.area ? ' · ' + brl(custo / p.area) + '/ha' : ''}${prod && custo ? ' · ' + num(custo / p.area / (precoMed || 1), 1) + ' sc/ha' : ''}</dd>
   ${p.producao && vend.length ? `<dt>Receita estimada</dt><dd>${brl(p.producao * precoMed)} (preço médio ${brl(precoMed)}/sc) · saldo ${brl(p.producao * precoMed - custo)}</dd>` : ''}${p.obs ? `<dt>Obs.</dt><dd>${esc(p.obs)}</dd>` : ''}</dl>
-  <div class="acts left"><button class="btn sec" id="ed">Editar plantio</button><button class="btn" id="na">+ Adubação</button><button class="btn" id="np">+ Praga / doença</button></div>
-  <h3 class="sec">Adubação e aplicações</h3><div class="list">${ap.length ? ap.map(e => `<button class="it" data-sedit="aplicacoes:${esc(e.id)}"><div class="tx"><b>${esc(e.produto)}${e.formula ? ' (' + esc(e.formula) + ')' : ''}</b><small>${[dt(e.data), e.tipo, e.dose ? num(e.dose, 2) + ' ' + (e.unidade || '') : '', e.custo ? brl(e.custo) : ''].filter(Boolean).map(esc).join(' · ')}</small></div></button>`).join('') : vazio('Nenhuma aplicação.')}</div>
+  <div class="acts left"><button class="btn sec" id="ed">Editar plantio</button><button class="btn" id="na">+ Aplicação</button><button class="btn" id="np">+ Praga / doença</button></div>
+  <h3 class="sec">Aplicações</h3><div class="list">${ap.length ? ap.map(e => `<button class="it" data-sedit="aplicacoes:${esc(e.id)}"><div class="tx"><b>${esc(e.produto)}${e.formula ? ' (' + esc(e.formula) + ')' : ''}</b><small>${[dt(e.data), e.tipo, e.alvo, e.dose ? num(e.dose, 2) + ' ' + (e.unidade || '') : '', e.custo ? brl(e.custo) : ''].filter(Boolean).map(esc).join(' · ')}</small></div></button>`).join('') : vazio('Nenhuma aplicação.')}</div>
   <h3 class="sec">Pragas e doenças</h3><div class="list">${pr.length ? pr.map(e => `<button class="it" data-sedit="pragas:${esc(e.id)}"><div class="tx"><b>${esc(e.nome)}</b><small>${[dt(e.data), e.tipo, e.estadio, e.acao].filter(Boolean).map(esc).join(' · ')}</small></div>${e.nivel ? tag(e.nivel, e.nivel === 'Alto' ? 'r' : e.nivel === 'Médio' ? 'w' : '') : ''}</button>`).join('') : vazio('Nada anotado.')}</div>
   <div class="acts"><button class="btn sec" id="bx">Fechar</button></div>`, 'detail', back);
   loadFotos($('#sh'));
   $('#bx').onclick = closeSheet; $('#ed').onclick = () => form('plantios', p, {}, { back });
-  $('#na').onclick = () => form('aplicacoes', null, { plantioId: id, areaAplic: p.area }, { back }); $('#np').onclick = () => form('pragas', null, { plantioId: id }, { back });
+  $('#na').onclick = () => form('aplicacoes', null, { plantioId: id, talhao: p.talhao, areaAplic: p.area }, { back }); $('#np').onclick = () => form('pragas', null, { plantioId: id, talhao: p.talhao }, { back });
+  $$('[data-sedit]', $('#sh')).forEach(b => b.onclick = () => { const [c, i] = b.dataset.sedit.split(':'); form(c, get(c, i), {}, { back }); });
+}
+function vAreas() {
+  const list = talhoes().filter(n => !q || norm(n).includes(norm(q)));
+  return `${head('Áreas', ['aplicacoes', 'Aplicação'])}
+  <p class="mut">O histórico de cada área: o que foi aplicado, plantado e encontrado nela, em todas as safras. Uma área aparece aqui assim que você registra algo nela.</p>
+  <div class="grid">${list.length ? list.map(n => { const ap = daArea(S.aplicacoes, n).sort(byDateDesc('data')), u = ap[0], pl = plantioDe(n, hoje()), car = carenciaArea(n), pr = daArea(S.pragas, n).sort(byDateDesc('data'))[0];
+    return `<button class="it card col" data-open="ar:${esc(n)}"><div class="row"><h3>${esc(n)}</h3>${pl ? tag(pl.cultura || '—', (pl.cultura || '').startsWith('Soja') ? 'ok' : 'w') : ''}${car ? tag('em carência', 'r') : ''}</div>
+    <small class="mut">${u ? `Última aplicação: <b>${esc(u.produto)}</b>${u.tipo ? ' (' + esc(u.tipo) + ')' : ''} em ${dt(u.data)} · ${quandoPass(u.data)}` : 'Nenhuma aplicação ainda'}
+    ${car ? `<br>Não colher antes de ${dt(car.fim)}` : ''}${pr ? `<br>Última ocorrência: ${esc(pr.nome)} em ${dt(pr.data)}` : ''}<br>${ap.length} aplicações registradas</small></button>`; }).join('') : vazio('Nenhuma área ainda. Toque em “+ Aplicação” e escreva o nome da área (ex.: Área do açude).')}</div>`;
+}
+const quandoPass = d => { const n = -diff(d); return n === 0 ? 'hoje' : n === 1 ? 'ontem' : n > 0 ? `há ${n} dias` : `daqui a ${-n} dias`; };
+function areaDetail(nome) {
+  const ap = daArea(S.aplicacoes, nome), pr = daArea(S.pragas, nome), pls = S.plantios.filter(p => norm(p.talhao) === norm(nome)).sort(byDateDesc('safra'));
+  if (!ap.length && !pr.length && !pls.length) return closeSheet();
+  nome = talhoes().find(n => norm(n) === norm(nome)) || nome;
+  const car = carenciaArea(nome), back = () => areaDetail(nome), atual = plantioDe(nome, hoje());
+  const itens = [...ap.map(a => ({ k: 'aplicacoes', d: a.data, x: a })), ...pr.map(x => ({ k: 'pragas', d: x.data, x }))].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  let sAnt = '', linhas = '';
+  for (const it of itens) {
+    const sf = safraDe(it.d || hoje()); if (sf !== sAnt) { linhas += `<h4 class="sf">Safra ${esc(sf)}</h4>`; sAnt = sf; }
+    const x = it.x;
+    linhas += it.k === 'aplicacoes'
+      ? `<button class="it" data-sedit="aplicacoes:${esc(x.id)}"><span class="dot ${DEF.includes(x.tipo) ? 'w' : ''}"></span><div class="tx"><b>${dt(x.data)} · ${esc(x.produto)}</b><small>${[x.tipo, x.alvo ? 'contra ' + x.alvo : '', x.dose ? num(x.dose, 2) + ' ' + (x.unidade || '') : '', x.calda ? num(x.calda) + ' L/ha de calda' : '', +x.carencia ? 'carência ' + num(x.carencia) + ' d' : '', x.responsavel, x.clima].filter(Boolean).map(esc).join(' · ')}</small></div></button>`
+      : `<button class="it" data-sedit="pragas:${esc(x.id)}"><span class="dot r"></span><div class="tx"><b>${dt(x.data)} · ${esc(x.nome)}</b><small>${[x.tipo, x.nivel ? 'nível ' + x.nivel : '', x.estadio, x.acao].filter(Boolean).map(esc).join(' · ')}</small></div></button>`;
+  }
+  openSheet(`<h2>${esc(nome)}</h2>
+  ${car ? `<div class="card warn">Em carência: <b>não colher antes de ${dt(car.fim)}</b> (${esc(car.produto)}).</div>` : ''}
+  ${pls.length ? `<div class="chips" style="margin-bottom:12px">${pls.map(p => `<button class="chip" data-pl="${esc(p.id)}">${esc(p.safra || '')} · ${esc(p.cultura || '')}${p.area ? ' · ' + num(p.area, 2) + ' ha' : ''}</button>`).join('')}</div>` : ''}
+  <div class="acts left"><button class="btn" id="na">+ Aplicação</button><button class="btn sec" id="np">+ Praga / doença</button>${atual ? '' : '<button class="btn sec" id="npl">+ Plantio nesta área</button>'}</div>
+  <h3 class="sec">Histórico</h3><div class="list">${linhas || vazio('Nada registrado ainda.')}</div>
+  <p class="mut small">Ponto amarelo: veneno (defensivo). Ponto verde: adubo e outros. Ponto vermelho: praga ou doença encontrada.</p>
+  <div class="acts"><button class="btn sec" id="bx">Fechar</button></div>`, 'detail', back);
+  $('#bx').onclick = closeSheet;
+  $('#na').onclick = () => form('aplicacoes', null, { talhao: nome, plantioId: atual?.id || '', areaAplic: atual?.area || '' }, { back });
+  $('#np').onclick = () => form('pragas', null, { talhao: nome, plantioId: atual?.id || '' }, { back });
+  const npl = $('#npl'); if (npl) npl.onclick = () => form('plantios', null, { talhao: nome }, { back });
+  $$('[data-pl]', $('#sh')).forEach(b => b.onclick = () => plantioDetail(b.dataset.pl));
   $$('[data-sedit]', $('#sh')).forEach(b => b.onclick = () => { const [c, i] = b.dataset.sedit.split(':'); form(c, get(c, i), {}, { back }); });
 }
 function vAplicacoes() {
   const sf = filt || safraAtual();
-  const list = S.aplicacoes.filter(a => { const p = get('plantios', a.plantioId); return (p ? p.safra : safraDe(a.data || hoje())) === sf && match({ ...a, p: p && p.talhao }); }).sort(byDateDesc('data'));
+  const list = S.aplicacoes.filter(a => { const p = get('plantios', a.plantioId); return (p ? p.safra : safraDe(a.data || hoje())) === sf && match({ ...a, t: talhaoOf(a) }); }).sort(byDateDesc('data'));
   const porTipo = {}; list.forEach(a => porTipo[a.tipo || 'Outro'] = (porTipo[a.tipo || 'Outro'] || 0) + (+a.custo || 0));
-  return `${head('Adubação e aplicações', ['aplicacoes', 'Aplicação'])}${chips(safrasList().map(s => [s, 'Safra ' + s]), sf)}
+  return `${head('Aplicações na lavoura', ['aplicacoes', 'Aplicação'])}${chips(safrasList().map(s => [s, 'Safra ' + s]), sf)}
   <p class="mut">${list.length} registros · ${brl(sum(list, a => a.custo))}${Object.keys(porTipo).length ? ' — ' + Object.entries(porTipo).filter(x => x[1]).map(([k, v]) => `${esc(k)} ${brl(v)}`).join(' · ') : ''}</p>
-  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Talhão</th><th>Produto</th><th>Tipo</th><th class="n">Dose</th><th class="n">Área</th><th class="n">Custo</th></tr></thead><tbody>${list.map(a => { const p = get('plantios', a.plantioId); return `<tr data-edit="aplicacoes:${esc(a.id)}"><td>${dt(a.data)}</td><td>${esc(p ? p.talhao + ' · ' + (p.cultura || '') : '—')}</td><td>${esc(a.produto)}${a.formula ? ' (' + esc(a.formula) + ')' : ''}</td><td>${esc(a.tipo || '')}</td><td class="n">${a.dose ? num(a.dose, 2) + ' ' + esc(a.unidade || '') : ''}</td><td class="n">${a.areaAplic ? num(a.areaAplic, 2) + ' ha' : ''}</td><td class="n">${brl(a.custo)}</td></tr>`; }).join('')}</tbody></table></div>` : vazio('Nenhuma aplicação nesta safra.')}`;
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Área</th><th>Produto</th><th>Tipo</th><th class="n">Dose</th><th class="n">Hectares</th><th class="n">Custo</th></tr></thead><tbody>${list.map(a => { const p = get('plantios', a.plantioId); return `<tr data-edit="aplicacoes:${esc(a.id)}"><td>${dt(a.data)}</td><td>${esc(talhaoOf(a) || '—')}${p ? ' · ' + esc(p.cultura || '') : ''}</td><td>${esc(a.produto)}${a.formula ? ' (' + esc(a.formula) + ')' : ''}</td><td>${esc(a.tipo || '')}${a.alvo ? ' · ' + esc(a.alvo) : ''}${+a.carencia ? ` · carência ${num(a.carencia)} d` : ''}</td><td class="n">${a.dose ? num(a.dose, 2) + ' ' + esc(a.unidade || '') : ''}</td><td class="n">${a.areaAplic ? num(a.areaAplic, 2) + ' ha' : ''}</td><td class="n">${brl(a.custo)}</td></tr>`; }).join('')}</tbody></table></div>` : vazio('Nenhuma aplicação nesta safra.')}`;
 }
 function vPragas() {
-  const list = S.pragas.filter(x => match({ ...x, p: get('plantios', x.plantioId)?.talhao })).sort(byDateDesc('data'));
+  const list = S.pragas.filter(x => match({ ...x, t: talhaoOf(x) })).sort(byDateDesc('data'));
   return `${head('Pragas e doenças', ['pragas', 'Ocorrência'])}
-  <div class="list">${list.length ? list.map(x => { const p = get('plantios', x.plantioId); return `<button class="it" data-edit="pragas:${esc(x.id)}">${x.fotos && x.fotos[0] ? `<span class="av sq"><img data-foto="${esc(x.fotos[0])}" alt=""></span>` : ''}<div class="tx"><b>${esc(x.nome)}</b><small>${[dt(x.data), p ? `${p.talhao} (${p.cultura || ''})` : '', x.estadio, x.acao].filter(Boolean).map(esc).join(' · ')}</small></div>${x.nivel ? tag(x.nivel, x.nivel === 'Alto' ? 'r' : x.nivel === 'Médio' ? 'w' : '') : ''}</button>`; }).join('') : vazio('Anote o que encontrar no monitoramento: praga, doença ou planta daninha, com foto.')}</div>`;
+  <div class="list">${list.length ? list.map(x => { const p = get('plantios', x.plantioId); return `<button class="it" data-edit="pragas:${esc(x.id)}">${x.fotos && x.fotos[0] ? `<span class="av sq"><img data-foto="${esc(x.fotos[0])}" alt=""></span>` : ''}<div class="tx"><b>${esc(x.nome)}</b><small>${[dt(x.data), talhaoOf(x) + (p ? ` (${p.cultura || ''})` : ''), x.estadio, x.acao].filter(Boolean).map(esc).join(' · ')}</small></div>${x.nivel ? tag(x.nivel, x.nivel === 'Alto' ? 'r' : x.nivel === 'Médio' ? 'w' : '') : ''}</button>`; }).join('') : vazio('Anote o que encontrar no monitoramento: praga, doença ou planta daninha, com foto.')}</div>`;
 }
 function vVendas() {
   const sf = filt || safraAtual();
@@ -681,8 +747,8 @@ function relatorio() {
     const sf = rep.safra || safraAtual(); const pl = S.plantios.filter(p => p.safra === sf).sort((a, b) => (a.talhao || '').localeCompare(b.talhao || '', 'pt', { numeric: true }));
     const ids = new Set(pl.map(p => p.id));
     return tabela(`Plantios — safra ${sf}`, [['Talhão'], ['Cultura'], ['Área (ha)', 1], ['Variedade'], ['Plantio'], ['Colheita'], ['Produção (sc)', 1], ['sc/ha', 1], ['Custo insumos (R$)', 1], ['R$/ha', 1]], pl.map(p => { const c = sum(S.aplicacoes.filter(a => a.plantioId === p.id), a => a.custo); return [p.talhao, p.cultura || '', num(p.area, 2), p.variedade || '', dt(p.plantio), dt(p.colheita), num(p.producao), p.producao && p.area ? num(p.producao / p.area, 1) : '', num(c, 2), p.area ? num(c / p.area, 2) : '']; })) +
-      tabela('Adubação e aplicações', [['Data'], ['Talhão'], ['Produto'], ['Tipo'], ['NPK'], ['Dose'], ['Área (ha)', 1], ['Custo (R$)', 1]], S.aplicacoes.filter(a => ids.has(a.plantioId)).sort(byDate('data')).map(a => [dt(a.data), get('plantios', a.plantioId)?.talhao || '', a.produto, a.tipo || '', a.formula || '', a.dose ? num(a.dose, 2) + ' ' + (a.unidade || '') : '', num(a.areaAplic, 2), num(a.custo, 2)])) +
-      tabela('Pragas e doenças', [['Data'], ['Talhão'], ['Ocorrência'], ['Nível'], ['Estádio'], ['Ação']], S.pragas.filter(x => ids.has(x.plantioId)).sort(byDate('data')).map(x => [dt(x.data), get('plantios', x.plantioId)?.talhao || '', x.nome, x.nivel || '', x.estadio || '', x.acao || ''])) +
+      tabela('Aplicações (adubos e defensivos)', [['Data'], ['Área'], ['Produto'], ['Tipo'], ['Alvo'], ['Carência (d)', 1], ['NPK'], ['Dose'], ['Hectares', 1], ['Custo (R$)', 1]], S.aplicacoes.filter(a => ids.has(a.plantioId) || (!a.plantioId && safraDe(a.data || hoje()) === sf)).sort(byDate('data')).map(a => [dt(a.data), talhaoOf(a), a.produto, a.tipo || '', a.alvo || '', num(a.carencia), a.formula || '', a.dose ? num(a.dose, 2) + ' ' + (a.unidade || '') : '', num(a.areaAplic, 2), num(a.custo, 2)])) +
+      tabela('Pragas e doenças', [['Data'], ['Talhão'], ['Ocorrência'], ['Nível'], ['Estádio'], ['Ação']], S.pragas.filter(x => ids.has(x.plantioId) || (!x.plantioId && safraDe(x.data || hoje()) === sf)).sort(byDate('data')).map(x => [dt(x.data), talhaoOf(x), x.nome, x.nivel || '', x.estadio || '', x.acao || ''])) +
       tabela('Vendas', [['Data'], ['Cultura'], ['Sacas', 1], ['R$/sc', 1], ['Total (R$)', 1], ['Comprador'], ['Situação']], S.vendas.filter(v => v.safra === sf).sort(byDate('data')).map(v => [dt(v.data), v.cultura, num(v.sacas), num(v.preco, 2), num((+v.sacas || 0) * (+v.preco || 0), 2), v.comprador || '', v.situacao || '']));
   }
   if (tipo === 'financeiro') {
@@ -806,7 +872,7 @@ function syncTxt() {
   if (state.pending) return ['Enviando…', 'w'];
   return ['Sincronizado', 'ok'];
 }
-const VIEWS = { rebanho: vRebanho, reproducao: vReproducao, sanidade: vSanidade, ordenha: vOrdenha, laticinio: vLaticinio, qualidade: vQualidade, plantios: vPlantios, aplicacoes: vAplicacoes, pragas: vPragas, vendas: vVendas, financeiro: vFinanceiro, estoque: vEstoque, maquinas: vMaquinas, relatorios: vRelatorios, familia: vFamilia };
+const VIEWS = { rebanho: vRebanho, reproducao: vReproducao, sanidade: vSanidade, ordenha: vOrdenha, laticinio: vLaticinio, qualidade: vQualidade, areas: vAreas, plantios: vPlantios, aplicacoes: vAplicacoes, pragas: vPragas, vendas: vVendas, financeiro: vFinanceiro, estoque: vEstoque, maquinas: vMaquinas, relatorios: vRelatorios, familia: vFamilia };
 function render() {
   const app = $('#app');
   if (!state.ready) { app.innerHTML = `<div class="login"><div class="lh">${LOGO}<p>Carregando…</p></div></div>`; return; }
@@ -845,11 +911,11 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-new],[data-open],[data-edit],[data-f],[data-go],[data-turno],[data-dia]'); if (!t || !$('#app').contains(t)) return;
   const d = t.dataset;
   if (d.new) {
-    const need = { aplicacoes: ['plantios', 'Cadastre um plantio primeiro', 'lavoura/plantios'], pragas: ['plantios', 'Cadastre um plantio primeiro', 'lavoura/plantios'], sanidade: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], reproducao: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], maqreg: ['maquinas', 'Cadastre uma máquina primeiro', 'gestao/maquinas'] }[d.new];
+    const need = { sanidade: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], reproducao: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], maqreg: ['maquinas', 'Cadastre uma máquina primeiro', 'gestao/maquinas'] }[d.new];
     if (need && !S[need[0]].length) { toast(need[1]); location.hash = need[2]; return; }
     form(d.new);
   }
-  else if (d.open) { const [k, id] = d.open.split(':'); ({ an: animalDetail, pl: plantioDetail, mq: maquinaDetail, in: i => form('insumos', get('insumos', i)), fi: i => form('financeiro', get('financeiro', i)) })[k](id); }
+  else if (d.open) { const i = d.open.indexOf(':'), k = d.open.slice(0, i), id = d.open.slice(i + 1); ({ an: animalDetail, pl: plantioDetail, mq: maquinaDetail, ar: areaDetail, in: i => form('insumos', get('insumos', i)), fi: i => form('financeiro', get('financeiro', i)) })[k](id); }
   else if (d.edit) { const [c, id] = d.edit.split(':'); const o = get(c, id); if (o) form(c, o); }
   else if (d.f !== undefined) { filt = d.f; render(); }
   else if (d.go) { location.hash = d.go; }

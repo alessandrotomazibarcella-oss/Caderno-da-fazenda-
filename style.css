@@ -182,3 +182,4 @@ button.rk{cursor:pointer}
  .stack thead{display:table-header-group}.stack tr{display:table-row}.stack td{display:table-cell;padding:4px 6px}.stack td::before{display:none}
  .rt{break-inside:auto;margin-top:14px}
 }
+h4.sf{font:600 14px Barlow,sans-serif;color:var(--mut);margin:10px 0 0}
