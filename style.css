@@ -183,3 +183,17 @@ button.rk{cursor:pointer}
  .rt{break-inside:auto;margin-top:14px}
 }
 h4.sf{font:600 14px Barlow,sans-serif;color:var(--mut);margin:10px 0 0}
+/* ficha da vaca */
+.ficha{display:flex;flex-direction:column;gap:6px;margin:0}
+#sh .ficha{margin-bottom:14px}
+.ficha.alerta{border:2px solid var(--red)}
+.fh{display:flex;gap:10px;align-items:center;margin-bottom:4px}.fh .tx{flex:1}.fh .tx b{display:block;font-size:18px;line-height:1.2}.fh .tx small{color:var(--mut);font-size:14px}
+.fl{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.fl span{color:var(--mut)}.fl b{text-align:right;font-weight:600}.fl small{color:var(--mut);font-weight:400}
+.fl.hl b{color:var(--wt);background:var(--wc);padding:0 6px;border-radius:6px}.fl.hr b{color:var(--rt);background:var(--rc);padding:0 6px;border-radius:6px}
+.gest{position:relative;height:12px;border-radius:99px;background:var(--chip);margin-top:8px;overflow:visible}
+.gest i{position:absolute;inset:0 auto 0 0;background:var(--g2);border-radius:99px}
+.gest em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--straw);border-radius:2px}
+.gl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);position:relative;min-height:18px}.gl .s{position:absolute;top:0;transform:translateX(-50%);color:var(--wt);font-weight:600}
+.fn{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.fa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

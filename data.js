@@ -26,6 +26,7 @@ export async function start() {
     state.mode = 'demo';
     state.user = { uid: 'demo', email: '', nome: 'Demonstração' };
     state.familia = { nome: 'Caderno da Fazenda', emails: [], membros: [] };
+    try { Object.assign(state.familia, JSON.parse(localStorage.getItem('cf:familia') || '{}')); } catch (e) {}
     COLS.forEach(c => { try { S[c] = JSON.parse(localStorage.getItem('cf:' + c) || '[]'); } catch (e) { S[c] = []; } });
     state.ready = true; emit(); return;
   }
@@ -103,7 +104,7 @@ export async function criarFamilia(nomeFamilia) {
   await fs.setDoc(fs.doc(db, 'config', 'familia'), { nome: nomeFamilia || 'Nossa família', emails: [state.user.email], membros: [{ email: state.user.email, nome: state.user.nome }] });
 }
 export async function salvarFamilia(f) {
-  if (state.mode === 'demo') { state.familia = f; emit(); return; }
+  if (state.mode === 'demo') { state.familia = f; try { localStorage.setItem('cf:familia', JSON.stringify(f)); } catch (e) {} emit(); return; }
   const { fs, db } = fb;
   await fs.setDoc(fs.doc(db, 'config', 'familia'), f);
 }

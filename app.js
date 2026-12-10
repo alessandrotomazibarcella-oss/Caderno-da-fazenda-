@@ -42,6 +42,8 @@ const SAN = ['Vacina', 'Vermífugo', 'Antibiótico', 'Anti-inflamatório', 'Carr
 const CATFIN = ['Leite', 'Grãos', 'Venda de animais', 'Compra de animais', 'Insumos lavoura', 'Ração e sal', 'Sanidade animal', 'Reprodução', 'Máquinas e combustível', 'Mão de obra', 'Energia e água', 'Arrendamento', 'Financiamento', 'Impostos e taxas', 'Outros'];
 const TURNOS = [['manha', 'Manhã'], ['tarde', 'Tarde'], ['noite', 'Noite']];
 const LIM = { gordura: [3.0, null, '%'], proteina: [2.9, null, '%'], ccs: [null, 500, 'mil cél/mL'], cbt: [null, 300, 'mil UFC/mL'] };
+const diasSec = () => +(state.familia && state.familia.diasSecagem) || 45;
+const gestDe = a => a.especie === 'Bovino' ? (+(state.familia && state.familia.gestBovino) || 283) : (GEST[a.especie] || 283);
 const femea = a => a.sexo === 'Fêmea' || FEM.includes(a.categoria);
 const lactacao = a => ativo(a) && a.especie === 'Bovino' && a.categoria === 'Vaca em lactação';
 
@@ -58,7 +60,7 @@ const SC = {
     { k: 'especie', l: 'Espécie', t: 'sel', o: ESP, def: () => 'Bovino' },
     { k: 'categoria', l: 'Categoria', t: 'sel', o: v => CAT[v.especie] || CAT.x },
     { k: 'raca', l: 'Raça' }, { k: 'sexo', l: 'Sexo', t: 'sel', o: ['Fêmea', 'Macho', 'Lote misto'] },
-    { k: 'nascimento', l: 'Nascimento', t: 'date' }, { k: 'lote', l: 'Lote / pasto' },
+    { k: 'nascimento', l: 'Nascimento', t: 'date' }, { k: 'lote', l: 'Onde fica (pasto / lote)' },
     { k: 'quantidade', l: 'Quantidade (se for um lote, ex.: galinhas)', t: 'num' },
     { k: 'mae', l: 'Mãe' }, { k: 'pai', l: 'Pai / touro / sêmen' },
     { k: 'origem', l: 'Origem', t: 'sel', o: ['Nascido na propriedade', 'Comprado'] },
@@ -191,7 +193,7 @@ function repro(a) {
     else if (e.tipo === 'Diagnóstico de prenhez') diag = e;
     else if (e.tipo === 'Secagem') sec = e;
   }
-  const g = GEST[a.especie] || 283;
+  const g = gestDe(a);
   let st = 'Sem registro', cls = '', prev = null, acao = '';
   if (serv) {
     prev = addDays(serv.data, g);
@@ -204,8 +206,9 @@ function repro(a) {
     }
   } else if (parto) { st = 'Parida'; cls = ''; const d = -diff(parto.data); acao = d >= 45 ? 'Liberada para inseminar' : `Período de espera (${d} dias pós-parto)`; }
   const del = parto && !(sec && sec.data >= parto.data) && a.categoria !== 'Vaca seca' ? -diff(parto.data) : null;
-  const secPrev = prev && a.especie === 'Bovino' && st === 'Prenhe' && a.categoria === 'Vaca em lactação' ? addDays(prev, -60) : null;
-  return { st, cls, prev, acao, del, parto, serv, diag, nServ, secPrev };
+  const prenhe = ['Prenhe', 'Inseminada', 'Coberta'].includes(st);
+  const secPrev = prev && prenhe && a.especie === 'Bovino' && a.categoria !== 'Vaca seca' && (a.categoria === 'Vaca em lactação' || del != null) ? addDays(prev, -diasSec()) : null;
+  return { st, cls, prev, acao, del, parto, serv, diag, nServ, secPrev, prenhe, g };
 }
 function carencias() {
   const m = {};
@@ -426,8 +429,8 @@ function alertas() {
   for (const s of Object.values(ult)) if (s.proxima) { const d = diff(s.proxima), a = get('animais', s.animalId); if (a && ativo(a) && d <= 7) A.push({ p: d < 0 ? 0 : 1, c: d < 0 ? 'r' : 'w', t: `${s.tipo}: ${s.produto} — ${a.nome}`, s: `Próxima dose ${dt(s.proxima)} (${quando(d)})`, go: `an:${a.id}` }); }
   for (const a of S.animais.filter(x => ativo(x) && femea(x))) {
     const r = repro(a);
-    if (r.prev && r.st === 'Prenhe') { const d = diff(r.prev); if (d <= 30) A.push({ p: d <= 7 ? 0 : 2, c: d <= 7 ? 'r' : 'w', t: `Parto previsto: ${a.nome}`, s: `${dt(r.prev)} (${quando(d)})`, go: `an:${a.id}` }); }
-    if (r.secPrev) { const d = diff(r.secPrev); if (d <= 15) A.push({ p: 2, c: 'w', t: `Secar ${a.nome}`, s: `Secagem prevista ${dt(r.secPrev)} (${quando(d)})`, go: `an:${a.id}` }); }
+    if (r.prev && r.prenhe) { const d = diff(r.prev); if (d <= 30) A.push({ p: d <= 7 ? 0 : 2, c: d <= 7 ? 'r' : 'w', t: `Cria prevista: ${a.nome}`, s: `${dt(r.prev)} (${quando(d)})${r.st !== 'Prenhe' ? ' · prenhez não confirmada' : ''}`, go: `an:${a.id}` }); }
+    if (r.secPrev) { const d = diff(r.secPrev); if (d <= 15) A.push({ p: d <= 0 ? 0 : 1, c: d <= 0 ? 'r' : 'w', t: d <= 0 ? `Secar ${a.nome} agora` : `Secar ${a.nome}`, s: `Secagem ${dt(r.secPrev)} (${quando(d)}) · cria prevista ${dt(r.prev)}${a.lote ? ' · ' + a.lote : ''}`, go: `an:${a.id}` }); }
     if (r.acao === 'Fazer diagnóstico de prenhez' || r.acao === 'Observar retorno de cio') A.push({ p: 3, c: '', t: `${r.acao}: ${a.nome}`, s: `${r.serv.tipo} em ${dt(r.serv.data)}`, go: `an:${a.id}` });
   }
   for (const m of S.maquinas) {
@@ -476,16 +479,38 @@ function vRebanho() {
     <div class="tags">${car[a.id] ? tag('carência', 'r') : ''}${r && r.st !== 'Sem registro' ? tag(r.st, r.cls) : ''}${!ativo(a) ? tag(a.status, 's') : ''}</div></button>`; }).join('') : vazio('Nenhum animal aqui. Toque em “+ Animal” para cadastrar.')}</div>`;
 }
 function idade(n) { const d = parse(n), h = new Date(); let m = (h.getFullYear() - d.getFullYear()) * 12 + h.getMonth() - d.getMonth(); if (h.getDate() < d.getDate()) m--; if (m < 0) return ''; return m < 1 ? `${-diff(n)} dias` : m < 24 ? `${m} meses` : `${Math.floor(m / 12)} anos`; }
+function fichaRepro(a, r, dentro) {
+  const desde = r.serv ? -diff(r.serv.data) : null, g = r.g;
+  const pct = r.prenhe && desde != null ? Math.max(0, Math.min(100, desde / g * 100)) : null;
+  const secPct = r.secPrev ? (g - diasSec()) / g * 100 : null;
+  const meses = desde != null ? Math.floor(desde / 30.4) : null;
+  const linha = (l, v, c = '') => `<div class="fl ${c}"><span>${l}</span><b>${v}</b></div>`;
+  const dSec = r.secPrev ? diff(r.secPrev) : null, dPar = r.prev ? diff(r.prev) : null;
+  return `${dentro ? '' : `<div class="fh">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${esc(a.categoria || a.especie || '')}</small></div>${tag(r.st, r.cls)}</div>`}
+  ${linha('Onde está', esc(a.lote || 'não informado'))}
+  ${r.serv ? linha(r.serv.tipo === 'Inseminação' ? 'Inseminada em' : 'Coberta em', `${dt(r.serv.data)} <small>(${desde} dias${meses ? `, ${meses} ${meses === 1 ? 'mês' : 'meses'}` : ''})</small>`) : ''}
+  ${r.serv && r.serv.touro ? linha('Touro / sêmen', esc(r.serv.touro)) : ''}
+  ${r.prenhe && r.prev ? linha('Cria prevista', `${dt(r.prev)} <small>(${quando(dPar)})</small>`, dPar <= 15 ? 'hl' : '') : ''}
+  ${r.secPrev ? linha('Secar em', `${dt(r.secPrev)} <small>(${quando(dSec)})</small>`, dSec <= 0 ? 'hr' : dSec <= 15 ? 'hl' : '') : ''}
+  ${pct != null ? `<div class="gest" role="img" aria-label="Gestação: ${Math.round(pct)}%"><i style="width:${pct.toFixed(1)}%"></i>${secPct != null ? `<em style="left:${secPct.toFixed(1)}%"></em>` : ''}</div>
+    <div class="gl"><span>${r.serv.tipo === 'Inseminação' ? 'Inseminação' : 'Cobertura'}</span>${secPct != null ? `<span class="s" style="left:${secPct.toFixed(1)}%">Secar</span>` : ''}<span>Cria</span></div>` : ''}
+  ${r.st === 'Inseminada' || r.st === 'Coberta' ? `<p class="fn">Prenhez ainda não confirmada${r.acao ? ' · ' + esc(r.acao) : ''}.</p>` : !r.prenhe && r.acao ? `<p class="fn">${esc(r.acao)}${r.del != null && a.especie === 'Bovino' ? ` · ${r.del} dias em lactação` : ''}</p>` : ''}
+  ${!r.serv && !r.parto ? '<p class="fn">Nenhuma inseminação anotada.</p>' : ''}
+  ${dentro ? '' : `<div class="fa">${r.secPrev && dSec <= 15 ? `<button class="btn sm" data-acao="Secagem:${esc(a.id)}">Registrar secagem</button>` : ''}${r.prenhe && dPar != null && dPar <= 15 ? `<button class="btn sm" data-acao="Parto:${esc(a.id)}">Registrar parto</button>` : ''}${!r.prenhe ? `<button class="btn sm" data-acao="Inseminação:${esc(a.id)}">Registrar inseminação</button>` : r.st !== 'Prenhe' ? `<button class="btn sm sec" data-acao="Diagnóstico de prenhez:${esc(a.id)}">Confirmar prenhez</button>` : ''}<button class="btn sm sec" data-open="an:${esc(a.id)}">Ver tudo</button></div>`}`;
+}
 function vReproducao() {
   const fem = S.animais.filter(a => ativo(a) && femea(a) && match(a)).map(a => ({ a, r: repro(a) }));
   const ordem = { Prenhe: 1, Inseminada: 2, Coberta: 2, Parida: 3, Vazia: 0, 'Sem registro': 4 };
   const sts = [...new Set(fem.map(x => x.r.st))];
-  const list = fem.filter(x => !filt || x.r.st === filt).sort((x, y) => ordem[x.r.st] - ordem[y.r.st] || (x.r.prev || 'z').localeCompare(y.r.prev || 'z'));
+  const prox = x => x.r.secPrev && x.r.secPrev >= addDays(hoje(), -60) ? x.r.secPrev : x.r.prev || 'z';
+  const list = fem.filter(x => !filt || x.r.st === filt).sort((x, y) => (x.r.prenhe ? 0 : 1) - (y.r.prenhe ? 0 : 1) || prox(x).localeCompare(prox(y)) || ordem[x.r.st] - ordem[y.r.st]);
+  const cont = st => fem.filter(x => x.r.st === st).length;
   const ev = S.reproducao.slice().sort(byDateDesc('data')).slice(0, 15);
-  return `${head('Reprodução', ['reproducao', 'Evento'])}${chips([['', 'Todas'], ...sts.map(s => [s, s])])}
-  <div class="list">${list.length ? list.map(({ a, r }) => `<button class="it" data-open="an:${esc(a.id)}">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${[
-    r.prev && r.st === 'Prenhe' ? `Parto previsto ${dt(r.prev)} (${quando(diff(r.prev))})` : '', r.serv && r.st !== 'Prenhe' ? `${r.serv.tipo} em ${dt(r.serv.data)}${r.nServ > 1 ? ` (${r.nServ}ª)` : ''}` : '',
-    r.secPrev ? `secar em ${dt(r.secPrev)}` : '', r.del != null && a.especie === 'Bovino' ? `${r.del} dias em lactação` : '', r.acao].filter(Boolean).map(esc).join(' · ') || 'Nenhum evento anotado'}</small></div>${tag(r.st, r.cls)}</button>`).join('') : vazio('Nenhuma fêmea cadastrada. No cadastro do animal, marque o sexo “Fêmea”.')}</div>
+  return `${head('Reprodução', ['reproducao', 'Evento'])}
+  <div class="kpi"><div class="card"><b>${cont('Prenhe')}</b><span>prenhes</span></div><div class="card"><b>${cont('Inseminada') + cont('Coberta')}</b><span>inseminadas, sem confirmar</span></div><div class="card"><b>${fem.filter(x => x.r.secPrev && diff(x.r.secPrev) <= 15).length}</b><span>para secar em 15 dias</span></div><div class="card"><b>${fem.filter(x => x.r.prenhe && x.r.prev && diff(x.r.prev) <= 30).length}</b><span>crias nos próximos 30 dias</span></div></div>
+  ${chips([['', 'Todas'], ...sts.map(s => [s, s])])}
+  <p class="mut small">Aviso para secar ${diasSec()} dias (${diasSec() === 45 ? 'um mês e meio' : num(diasSec() / 30.4, 1) + ' meses'}) antes da cria prevista. Gestação da vaca: ${gestDe({ especie: 'Bovino' })} dias. Dá para mudar em Gestão → Família e conta.</p>
+  <div class="grid">${list.length ? list.map(({ a, r }) => `<div class="card ficha${r.secPrev && diff(r.secPrev) <= 0 ? ' alerta' : ''}">${fichaRepro(a, r)}</div>`).join('') : vazio('Nenhuma fêmea cadastrada. No cadastro do animal, marque o sexo “Fêmea”.')}</div>
   <h3 class="sec">Últimos eventos</h3><div class="list">${ev.length ? ev.map(e => { const a = get('animais', e.animalId); return `<button class="it" data-edit="reproducao:${esc(e.id)}"><div class="tx"><b>${esc(e.tipo)} · ${esc(a ? a.nome : '—')}</b><small>${dt(e.data)}${e.touro ? ' · ' + esc(e.touro) : ''}${e.resultado ? ' · ' + esc(e.resultado) : ''}${e.criaNome ? ' · cria: ' + esc(e.criaNome) : ''}</small></div></button>`; }).join('') : vazio('Nenhum evento ainda.')}</div>`;
 }
 function vSanidade() {
@@ -505,10 +530,10 @@ function animalDetail(id) {
   openSheet(`<div class="dh">${avatar(a)}<div><h2>${esc(LBL.animais(a))}</h2><p class="mut">${esc([a.categoria || a.especie, a.raca, a.sexo].filter(Boolean).join(' · '))}</p></div></div>
   ${(a.fotos || []).length ? `<div class="gal">${a.fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>` : ''}
   ${car ? `<div class="card warn">Leite em carência até <b>${dt(car.fim)}</b> (${esc(car.produto)}). Não entregar ao laticínio.</div>` : ''}
-  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${idade(a.nascimento)})` : '—'}</dd><dt>Lote</dt><dd>${esc(a.lote || '—')}</dd>
+  ${femea(a) && ['Bovino', 'Suíno', 'Equino', 'Ovino', 'Caprino'].includes(a.especie) ? `<div class="card ficha">${fichaRepro(a, r, true)}</div>` : ''}
+  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${idade(a.nascimento)})` : '—'}</dd>${femea(a) ? '' : `<dt>Onde fica</dt><dd>${esc(a.lote || '—')}</dd>`}
   ${+a.quantidade > 1 ? `<dt>Quantidade</dt><dd>${num(a.quantidade)}</dd>` : ''}<dt>Mãe / pai</dt><dd>${esc(a.mae || '—')} / ${esc(a.pai || '—')}</dd>
   <dt>Origem</dt><dd>${esc(a.origem || '—')}${a.valorCompra ? ' · ' + brl(a.valorCompra) : ''}</dd><dt>Situação</dt><dd>${esc(a.status || 'Ativo')}</dd>
-  ${femea(a) ? `<dt>Reprodução</dt><dd>${esc(r.st)}${r.prev && r.st === 'Prenhe' ? ` · parto ${dt(r.prev)}` : ''}${r.secPrev ? ` · secar ${dt(r.secPrev)}` : ''}${r.acao ? ` · ${esc(r.acao)}` : ''}</dd>` : ''}
   ${lv30.dias ? `<dt>Leite</dt><dd>média ${num(lv.media, 1)} L/dia (7 dias) · ${num(lv30.media, 1)} L/dia (30 dias)</dd>` : ''}
   ${filhos.length ? `<dt>Crias</dt><dd>${filhos.map(f => esc(f.nome)).join(', ')}</dd>` : ''}${a.obs ? `<dt>Obs.</dt><dd>${esc(a.obs)}</dd>` : ''}</dl>
   <div class="acts left"><button class="btn sec" id="ed">Editar animal</button><button class="btn" id="nr">+ Reprodução</button><button class="btn" id="ns">+ Vacina / remédio</button></div>
@@ -820,6 +845,10 @@ function vFamilia() {
   <div class="list">${(f.membros || f.emails.map(e => ({ email: e }))).map(m => `<div class="it nob"><div class="tx"><b>${esc(m.nome || m.email)}</b><small>${esc(m.email)}</small></div>${m.email !== state.user.email ? `<button class="btn del sm" data-rmem="${esc(m.email)}">Remover</button>` : tag('você')}</div>`).join('')}</div>
   <form id="addm" class="fm" style="margin-top:12px"><label class="lbl">Nome<input name="nome" required></label><label class="lbl">E-mail<input name="email" type="email" required autocapitalize="off"></label><button class="btn full">Adicionar à família</button></form></div>`}
   ${instalarBanner(true)}
+  <form class="card" id="cfgrep"><h3>Reprodução das vacas</h3><div class="fm">
+  <label class="lbl">Avisar para secar quantos dias antes da cria<input name="diasSecagem" type="number" inputmode="numeric" min="0" value="${diasSec()}"></label>
+  <label class="lbl">Dias de gestação da vaca<input name="gestBovino" type="number" inputmode="numeric" min="200" value="${gestDe({ especie: 'Bovino' })}"></label>
+  <p class="mut small full">45 dias = um mês e meio. A gestação da vaca dura em média 283 dias (pouco mais de 9 meses).</p><button class="btn sec full">Salvar</button></div></form>
   <div class="card"><h3>Cópia de segurança</h3><p class="mut">Baixa todos os dados (menos as fotos) num arquivo. Bom fazer de vez em quando.</p><button class="btn sec" id="bbak">Baixar cópia de segurança</button>
   ${demo ? `<label class="btn sec" style="margin-top:8px">Restaurar de um arquivo<input type="file" accept=".json,application/json" id="brest" hidden></label>` : ''}</div>
   <p class="mut small">Caderno da Fazenda · versão 1.0</p>`;
@@ -830,6 +859,9 @@ function bindFamilia() {
     if (f.emails.includes(email)) return toast('Esse e-mail já está na lista');
     salvarFamilia({ ...f, emails: [...f.emails, email], membros: [...(f.membros || []), { nome, email }] }).then(() => toast(`${nome} adicionado(a). Peça para criar a conta com ${email}`)).catch(() => toast('Não foi possível salvar')); };
   $$('[data-rmem]').forEach(b => b.onclick = () => { const em = b.dataset.rmem, f = state.familia; salvarFamilia({ ...f, emails: f.emails.filter(x => x !== em), membros: (f.membros || []).filter(m => m.email !== em) }).then(() => toast('Removido')); });
+  $('#cfgrep').onsubmit = e => { e.preventDefault(); const E = e.target.elements, ds = Math.round(+E.diasSecagem.value), gb = Math.round(+E.gestBovino.value);
+    if (!(ds >= 0 && gb >= 200)) return toast('Confira os números');
+    salvarFamilia({ ...state.familia, diasSecagem: ds, gestBovino: gb }).then(() => toast('Salvo para toda a família')).catch(() => toast('Não foi possível salvar')); };
   $('#bbak').onclick = () => { const d = {}; COLS.forEach(c => d[c] = S[c]); baixar(`caderno-fazenda-backup-${hoje()}.json`, JSON.stringify({ versao: 1, data: hoje(), dados: d }), 'application/json'); };
   const br = $('#brest'); if (br) br.onchange = async () => { try { const j = JSON.parse(await br.files[0].text()); for (const c of COLS) for (const o of (j.dados[c] || [])) save(c, o); toast('Dados restaurados'); } catch (e) { toast('Arquivo inválido'); } };
 }
@@ -908,8 +940,9 @@ function render() {
 
 /* ================= eventos globais ================= */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-new],[data-open],[data-edit],[data-f],[data-go],[data-turno],[data-dia]'); if (!t || !$('#app').contains(t)) return;
+  const t = e.target.closest('[data-acao],[data-new],[data-open],[data-edit],[data-f],[data-go],[data-turno],[data-dia]'); if (!t || !$('#app').contains(t)) return;
   const d = t.dataset;
+  if (d.acao) { const i = d.acao.lastIndexOf(':'); form('reproducao', null, { animalId: d.acao.slice(i + 1), tipo: d.acao.slice(0, i) }); return; }
   if (d.new) {
     const need = { sanidade: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], reproducao: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], maqreg: ['maquinas', 'Cadastre uma máquina primeiro', 'gestao/maquinas'] }[d.new];
     if (need && !S[need[0]].length) { toast(need[1]); location.hash = need[2]; return; }
