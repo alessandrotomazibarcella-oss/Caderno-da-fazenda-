@@ -60,7 +60,7 @@ const SC = {
     { k: 'especie', l: 'Espécie', t: 'sel', o: ESP, def: () => 'Bovino' },
     { k: 'categoria', l: 'Categoria', t: 'sel', o: v => CAT[v.especie] || CAT.x },
     { k: 'raca', l: 'Raça' }, { k: 'sexo', l: 'Sexo', t: 'sel', o: ['Fêmea', 'Macho', 'Lote misto'] },
-    { k: 'nascimento', l: 'Nascimento', t: 'date' }, { k: 'lote', l: 'Onde fica (pasto / lote)' },
+    { k: 'nascimento', l: 'Nascimento', t: 'date' },
     { k: 'quantidade', l: 'Quantidade (se for um lote, ex.: galinhas)', t: 'num' },
     { k: 'mae', l: 'Mãe' }, { k: 'pai', l: 'Pai / touro / sêmen' },
     { k: 'origem', l: 'Origem', t: 'sel', o: ['Nascido na propriedade', 'Comprado'] },
@@ -83,7 +83,7 @@ const SC = {
       const a = get('animais', r.animalId); if (!a) return;
       if (a.especie === 'Bovino' && r.tipo === 'Parto' && r.data >= (lastOf(a.id, ['Parto', 'Secagem'])?.data || '')) save('animais', { ...a, categoria: 'Vaca em lactação' });
       if (a.especie === 'Bovino' && r.tipo === 'Secagem') save('animais', { ...a, categoria: 'Vaca seca' });
-      if (isNew && r._cria && r.criaNome) save('animais', { nome: r.criaNome, especie: a.especie, sexo: r.criaSexo || '', nascimento: r.data, mae: a.nome, pai: lastServ(a.id)?.touro || '', categoria: a.especie === 'Bovino' ? (r.criaSexo === 'Macho' ? 'Bezerro' : 'Bezerra') : '', origem: 'Nascido na propriedade', status: 'Ativo', lote: a.lote || '' });
+      if (isNew && r._cria && r.criaNome) save('animais', { nome: r.criaNome, especie: a.especie, sexo: r.criaSexo || '', nascimento: r.data, mae: a.nome, pai: lastServ(a.id)?.touro || '', categoria: a.especie === 'Bovino' ? (r.criaSexo === 'Macho' ? 'Bezerro' : 'Bezerra') : '', origem: 'Nascido na propriedade', status: 'Ativo' });
     } },
   sanidade: { nome: 'vacina ou remédio', f: [
     { k: 'animalId', l: 'Animal', t: 'ref', ref: 'animais', req: 1, multiNew: 1 },
@@ -430,7 +430,7 @@ function alertas() {
   for (const a of S.animais.filter(x => ativo(x) && femea(x))) {
     const r = repro(a);
     if (r.prev && r.prenhe) { const d = diff(r.prev); if (d <= 30) A.push({ p: d <= 7 ? 0 : 2, c: d <= 7 ? 'r' : 'w', t: `Cria prevista: ${a.nome}`, s: `${dt(r.prev)} (${quando(d)})${r.st !== 'Prenhe' ? ' · prenhez não confirmada' : ''}`, go: `an:${a.id}` }); }
-    if (r.secPrev) { const d = diff(r.secPrev); if (d <= 15) A.push({ p: d <= 0 ? 0 : 1, c: d <= 0 ? 'r' : 'w', t: d <= 0 ? `Secar ${a.nome} agora` : `Secar ${a.nome}`, s: `Secagem ${dt(r.secPrev)} (${quando(d)}) · cria prevista ${dt(r.prev)}${a.lote ? ' · ' + a.lote : ''}`, go: `an:${a.id}` }); }
+    if (r.secPrev) { const d = diff(r.secPrev); if (d <= 15) A.push({ p: d <= 0 ? 0 : 1, c: d <= 0 ? 'r' : 'w', t: d <= 0 ? `Secar ${a.nome} agora` : `Secar ${a.nome}`, s: `Secagem ${dt(r.secPrev)} (${quando(d)}) · cria prevista ${dt(r.prev)}`, go: `an:${a.id}` }); }
     if (r.acao === 'Fazer diagnóstico de prenhez' || r.acao === 'Observar retorno de cio') A.push({ p: 3, c: '', t: `${r.acao}: ${a.nome}`, s: `${r.serv.tipo} em ${dt(r.serv.data)}`, go: `an:${a.id}` });
   }
   for (const m of S.maquinas) {
@@ -475,7 +475,7 @@ function vRebanho() {
   return `${head('Rebanho', ['animais', 'Animal'])}${chips([['', 'Todos'], ...esp.map(e => [e, e]), ['inativos', 'Vendidos / mortos']])}
   ${Object.keys(cont).length ? `<div class="chips sumr">${Object.entries(cont).map(([k, v]) => `<span class="tag">${esc(k)}: ${num(v)}</span>`).join('')}</div>` : ''}
   <div class="list">${list.length ? list.map(a => { const r = femea(a) && ['Bovino', 'Suíno', 'Equino', 'Ovino', 'Caprino'].includes(a.especie) ? repro(a) : null;
-    return `<button class="it" data-open="an:${esc(a.id)}">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${esc([a.categoria || a.especie, a.raca, a.nascimento ? idade(a.nascimento) : '', +a.quantidade > 1 ? num(a.quantidade) + ' cabeças' : '', a.lote].filter(Boolean).join(' · '))}</small></div>
+    return `<button class="it" data-open="an:${esc(a.id)}">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${esc([a.categoria || a.especie, a.raca, a.nascimento ? idade(a.nascimento) : '', +a.quantidade > 1 ? num(a.quantidade) + ' cabeças' : ''].filter(Boolean).join(' · '))}</small></div>
     <div class="tags">${car[a.id] ? tag('carência', 'r') : ''}${r && r.st !== 'Sem registro' ? tag(r.st, r.cls) : ''}${!ativo(a) ? tag(a.status, 's') : ''}</div></button>`; }).join('') : vazio('Nenhum animal aqui. Toque em “+ Animal” para cadastrar.')}</div>`;
 }
 function idade(n) { const d = parse(n), h = new Date(); let m = (h.getFullYear() - d.getFullYear()) * 12 + h.getMonth() - d.getMonth(); if (h.getDate() < d.getDate()) m--; if (m < 0) return ''; return m < 1 ? `${-diff(n)} dias` : m < 24 ? `${m} meses` : `${Math.floor(m / 12)} anos`; }
@@ -487,7 +487,6 @@ function fichaRepro(a, r, dentro) {
   const linha = (l, v, c = '') => `<div class="fl ${c}"><span>${l}</span><b>${v}</b></div>`;
   const dSec = r.secPrev ? diff(r.secPrev) : null, dPar = r.prev ? diff(r.prev) : null;
   return `${dentro ? '' : `<div class="fh">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${esc(a.categoria || a.especie || '')}</small></div>${tag(r.st, r.cls)}</div>`}
-  ${linha('Onde está', esc(a.lote || 'não informado'))}
   ${r.serv ? linha(r.serv.tipo === 'Inseminação' ? 'Inseminada em' : 'Coberta em', `${dt(r.serv.data)} <small>(${desde} dias${meses ? `, ${meses} ${meses === 1 ? 'mês' : 'meses'}` : ''})</small>`) : ''}
   ${r.serv && r.serv.touro ? linha('Touro / sêmen', esc(r.serv.touro)) : ''}
   ${r.prenhe && r.prev ? linha('Cria prevista', `${dt(r.prev)} <small>(${quando(dPar)})</small>`, dPar <= 15 ? 'hl' : '') : ''}
@@ -531,7 +530,7 @@ function animalDetail(id) {
   ${(a.fotos || []).length ? `<div class="gal">${a.fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>` : ''}
   ${car ? `<div class="card warn">Leite em carência até <b>${dt(car.fim)}</b> (${esc(car.produto)}). Não entregar ao laticínio.</div>` : ''}
   ${femea(a) && ['Bovino', 'Suíno', 'Equino', 'Ovino', 'Caprino'].includes(a.especie) ? `<div class="card ficha">${fichaRepro(a, r, true)}</div>` : ''}
-  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${idade(a.nascimento)})` : '—'}</dd>${femea(a) ? '' : `<dt>Onde fica</dt><dd>${esc(a.lote || '—')}</dd>`}
+  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${idade(a.nascimento)})` : '—'}</dd>
   ${+a.quantidade > 1 ? `<dt>Quantidade</dt><dd>${num(a.quantidade)}</dd>` : ''}<dt>Mãe / pai</dt><dd>${esc(a.mae || '—')} / ${esc(a.pai || '—')}</dd>
   <dt>Origem</dt><dd>${esc(a.origem || '—')}${a.valorCompra ? ' · ' + brl(a.valorCompra) : ''}</dd><dt>Situação</dt><dd>${esc(a.status || 'Ativo')}</dd>
   ${lv30.dias ? `<dt>Leite</dt><dd>média ${num(lv.media, 1)} L/dia (7 dias) · ${num(lv30.media, 1)} L/dia (30 dias)</dd>` : ''}
