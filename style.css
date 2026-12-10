@@ -197,3 +197,4 @@ h4.sf{font:600 14px Barlow,sans-serif;color:var(--mut);margin:10px 0 0}
 .gl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);position:relative;min-height:18px}.gl .s{position:absolute;top:0;transform:translateX(-50%);color:var(--wt);font-weight:600}
 .fn{margin:2px 0 0;font-size:14px;color:var(--mut)}
 .fa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.av.sm{width:34px;height:34px;font-size:15px;background:var(--g);color:#fff}

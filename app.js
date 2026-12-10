@@ -466,6 +466,29 @@ function alertas() {
   for (const f of S.financeiro) if (f.situacao === 'Em aberto' && f.vencimento && diff(f.vencimento) <= 7) A.push({ p: 1, c: diff(f.vencimento) < 0 ? 'r' : 'w', t: `${f.tipo === 'Receita' ? 'A receber' : 'A pagar'}: ${f.descricao}`, s: `${brl(f.valor)} · ${dt(f.vencimento)} (${quando(diff(f.vencimento))})`, go: `fi:${f.id}` });
   return A.sort((a, b) => a.p - b.p);
 }
+const DESC = {
+  animais: o => ['Animal', o.nome], reproducao: o => [o.tipo || 'Reprodução', get('animais', o.animalId)?.nome],
+  sanidade: o => [o.tipo || 'Vacina / remédio', `${o.produto || ''} · ${get('animais', o.animalId)?.nome || ''}`],
+  leite: o => ['Leite', `dia ${dt(o.data)} · ${num(leiteTotal(o), 1)} L`], entregas: o => ['Laticínio', o.mes ? mesNome(o.mes) : ''],
+  qualidade: o => ['Análise do leite', dt(o.data)], plantios: o => ['Plantio', `${o.talhao || ''} · ${o.cultura || ''}`],
+  aplicacoes: o => [o.tipo || 'Aplicação', `${o.produto || ''} · ${talhaoOf(o)}`], pragas: o => [o.tipo || 'Praga / doença', `${o.nome || ''} · ${talhaoOf(o)}`],
+  vendas: o => ['Venda', `${num(o.sacas)} sc de ${o.cultura || ''}`], insumos: o => ['Estoque', o.nome], maquinas: o => ['Máquina', o.nome],
+  maqreg: o => [o.tipo || 'Máquina', get('maquinas', o.maquinaId)?.nome], financeiro: o => [o.tipo || 'Financeiro', `${o.descricao || ''} · ${brl(o.valor)}`]
+};
+function haQuanto(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; const h = Math.round(m / 60); if (h < 24) return `há ${h} h`;
+  const d = new Date(t); return diff(fmtD(d)) === -1 ? 'ontem' : dt(fmtD(d));
+}
+function atividade() {
+  const it = [];
+  for (const c of COLS) for (const o of S[c]) if (o.atualizado) it.push({ c, o });
+  it.sort((a, b) => b.o.atualizado - a.o.atualizado);
+  if (!it.length) return '';
+  return `<div class="card"><h3>Últimas alterações da família</h3><div class="list">${it.slice(0, 12).map(({ c, o }) => { const [t, d] = DESC[c](o);
+    const alvo = c === 'leite' ? `data-go="leite/ordenha"` : c === 'animais' ? `data-open="an:${esc(o.id)}"` : c === 'plantios' ? `data-open="pl:${esc(o.id)}"` : c === 'maquinas' ? `data-open="mq:${esc(o.id)}"` : `data-edit="${c}:${esc(o.id)}"`;
+    return `<button class="it" ${alvo}><span class="av sm">${esc((o.por || '?').slice(0, 1).toUpperCase())}</span><div class="tx"><b>${esc(o.por || 'Alguém')} · ${esc(t)}</b><small>${esc(d || '')} · ${haQuanto(o.atualizado)}</small></div></button>`; }).join('')}</div></div>`;
+}
 function vInicio() {
   const at = S.animais.filter(ativo), lact = at.filter(lactacao);
   const lOntem = S.leite.find(l => l.id === addDays(hoje(), -1)), lHoje = S.leite.find(l => l.id === hoje());
@@ -483,7 +506,8 @@ function vInicio() {
     <div class="card"><b>${num(ha('Soja'), 1)} · ${num(ha('Milho'), 1)}</b><span>ha de soja · milho na safra ${safraAtual()}</span></div>
     <div class="card"><b class="${saldo < 0 ? 'neg' : ''}">${brl(saldo).replace(/,00$/, '')}</b><span>saldo de ${mesNome(m)}</span></div>
   </div>
-  <div class="card"><h3>Avisos e lembretes</h3>${A.length ? `<div class="list">${A.slice(0, 25).map(a => `<button class="it" data-open="${esc(a.go)}"><span class="dot ${a.c}"></span><div class="tx"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div></button>`).join('')}</div>` : '<p class="mut">Nenhum aviso agora. Aparecem aqui: carência do leite, próximas vacinas, partos e secagens previstos, diagnósticos de prenhez, manutenção das máquinas, estoque baixo e contas a vencer.</p>'}</div>`;
+  <div class="card"><h3>Avisos e lembretes</h3>${A.length ? `<div class="list">${A.slice(0, 25).map(a => `<button class="it" data-open="${esc(a.go)}"><span class="dot ${a.c}"></span><div class="tx"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div></button>`).join('')}</div>` : '<p class="mut">Nenhum aviso agora. Aparecem aqui: carência do leite, próximas vacinas, partos e secagens previstos, diagnósticos de prenhez, manutenção das máquinas, estoque baixo e contas a vencer.</p>'}</div>
+  ${atividade()}`;
 }
 
 /* ================= ANIMAIS ================= */
