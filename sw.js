@@ -1,5 +1,5 @@
 // Funcionamento sem internet: guarda o app no aparelho.
-const V = 'cf-v1';
+const V = 'cf-v2';
 const APP = ['./', './index.html', './style.css', './app.js', './data.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const FB = ['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'].map(f => `https://www.gstatic.com/firebasejs/10.12.2/${f}`);
 self.addEventListener('install', e => {

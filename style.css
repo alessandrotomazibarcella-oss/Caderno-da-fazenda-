@@ -198,3 +198,4 @@ h4.sf{font:600 14px Barlow,sans-serif;color:var(--mut);margin:10px 0 0}
 .fn{margin:2px 0 0;font-size:14px;color:var(--mut)}
 .fa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .av.sm{width:34px;height:34px;font-size:15px;background:var(--g);color:#fff}
+.fm1 .seg{flex:none}
