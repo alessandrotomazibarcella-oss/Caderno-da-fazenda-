@@ -33,12 +33,25 @@ const ESP = ['Bovino', 'Suíno', 'Aves', 'Equino', 'Cão', 'Gato', 'Ovino', 'Cap
 const CAT = {
   Bovino: ['Vaca em lactação', 'Vaca seca', 'Novilha', 'Bezerra', 'Bezerro', 'Touro', 'Boi / garrote'],
   Suíno: ['Matriz', 'Cachaço', 'Leitão', 'Engorda'], Aves: ['Poedeiras', 'Frangos de corte', 'Galo', 'Pintinhos'],
-  Equino: ['Égua', 'Cavalo', 'Potro(a)'], x: ['Adulto', 'Filhote', 'Matriz', 'Reprodutor']
+  Equino: ['Égua', 'Cavalo', 'Potro(a)'], Cão: ['Adulto', 'Filhote', 'Idoso'], Gato: ['Adulto', 'Filhote', 'Idoso'], x: ['Adulto', 'Filhote', 'Matriz', 'Reprodutor']
 };
 const FEM = ['Vaca em lactação', 'Vaca seca', 'Novilha', 'Bezerra', 'Matriz', 'Égua', 'Poedeiras'];
 const GEST = { Bovino: 283, Suíno: 114, Equino: 340, Ovino: 150, Caprino: 150, Cão: 63, Gato: 65 };
 const REPRO = ['Cio', 'Inseminação', 'Monta natural', 'Diagnóstico de prenhez', 'Secagem', 'Parto', 'Aborto / perda', 'Outro'];
 const SAN = ['Vacina', 'Vermífugo', 'Antibiótico', 'Anti-inflamatório', 'Carrapaticida / mosquicida', 'Vitamina / mineral', 'Tratamento de mastite', 'Exame', 'Outro'];
+const PET_VAC = [
+  { n: 'V10 / V8 (polivalente)', m: /\bv ?(8|10|11)\b|polivalente|m[uú]ltipla|d[eé]ctupla|[oó]ctupla/i, d: 365, esp: 'Cão' },
+  { n: 'V4 / V5 (felina)', m: /\bv ?(3|4|5)\b|felina|qu[aá]drupla|qu[ií]ntupla|tr[ií]plice felina/i, d: 365, esp: 'Gato' },
+  { n: 'Antirrábica', m: /r[aá]bica|raiva/i, d: 365 },
+  { n: 'Gripe canina', m: /gripe|tosse dos canis|bordetella/i, d: 365, esp: 'Cão' },
+  { n: 'Giárdia', m: /gi[aá]rdia/i, d: 365, esp: 'Cão' },
+  { n: 'Leishmaniose', m: /leish/i, d: 365, esp: 'Cão' },
+  { n: 'Vermífugo', m: /verm/i, d: 90, tipo: 'Vermífugo' },
+  { n: 'Antipulgas e carrapatos', m: /pulga|carrap|bravecto|nexgard|simparic|credeli|frontline|seresto/i, d: 30, tipo: 'Carrapaticida / mosquicida' }
+];
+const SUGEST_PROD = ['V10 (polivalente)', 'V8 (polivalente)', 'V4 felina', 'V5 felina', 'Antirrábica', 'Gripe canina', 'Giárdia', 'Leishmaniose', 'Vermífugo', 'Antipulgas e carrapatos',
+  'Brucelose (B19)', 'Raiva bovina', 'Clostridioses (polivalente)', 'Leptospirose', 'IBR / BVD', 'Mastite', 'Ivermectina', 'Ocitocina'];
+const isPet = a => a.especie === 'Cão' || a.especie === 'Gato';
 const CATFIN = ['Leite', 'Grãos', 'Venda de animais', 'Compra de animais', 'Insumos lavoura', 'Ração e sal', 'Sanidade animal', 'Reprodução', 'Máquinas e combustível', 'Mão de obra', 'Energia e água', 'Arrendamento', 'Financiamento', 'Impostos e taxas', 'Outros'];
 const TURNOS = [['manha', 'Manhã'], ['tarde', 'Tarde'], ['noite', 'Noite']];
 const LIM = { gordura: [3.0, null, '%'], proteina: [2.9, null, '%'], ccs: [null, 500, 'mil cél/mL'], cbt: [null, 300, 'mil UFC/mL'] };
@@ -87,7 +100,7 @@ const SC = {
     } },
   sanidade: { nome: 'vacina ou remédio', f: [
     { k: 'animalId', l: 'Animal', t: 'ref', ref: 'animais', req: 1, multiNew: 1 },
-    { k: 'tipo', l: 'Tipo', t: 'sel', o: SAN, req: 1 }, { k: 'produto', l: 'Produto', req: 1 },
+    { k: 'tipo', l: 'Tipo', t: 'sel', o: SAN, req: 1 }, { k: 'produto', l: 'Produto / vacina', req: 1, list: () => SUGEST_PROD },
     { k: 'dose', l: 'Dose (ex.: 5 mL)' }, { k: 'via', l: 'Via', t: 'sel', o: ['Subcutânea', 'Intramuscular', 'Intravenosa', 'Oral', 'Intramamária', 'Pour-on (dorso)', 'Outra'] },
     { k: 'data', l: 'Data', t: 'date', req: 1, def: hoje }, { k: 'proxima', l: 'Próxima dose / reforço', t: 'date' },
     { k: 'carenciaLeite', l: 'Carência do leite (dias)', t: 'num' }, { k: 'carenciaCarne', l: 'Carência da carne (dias)', t: 'num' },
@@ -268,7 +281,7 @@ const IC = {
 /* ================= navegação ================= */
 const TABS = {
   inicio: { l: 'Início', subs: [] },
-  animais: { l: 'Animais', subs: [['rebanho', 'Rebanho'], ['reproducao', 'Reprodução'], ['sanidade', 'Vacinas e remédios']] },
+  animais: { l: 'Animais', subs: [['rebanho', 'Rebanho'], ['reproducao', 'Reprodução'], ['sanidade', 'Vacinas e remédios'], ['pets', 'Cães e gatos']] },
   leite: { l: 'Leite', subs: [['ordenha', 'Ordenha'], ['laticinio', 'Laticínio'], ['qualidade', 'Qualidade']] },
   lavoura: { l: 'Lavoura', subs: [['areas', 'Áreas'], ['plantios', 'Plantios'], ['aplicacoes', 'Aplicações'], ['pragas', 'Pragas'], ['vendas', 'Vendas']] },
   gestao: { l: 'Gestão', subs: [['financeiro', 'Financeiro'], ['estoque', 'Estoque'], ['maquinas', 'Máquinas'], ['relatorios', 'Relatórios'], ['familia', 'Família e conta']] }
@@ -392,6 +405,13 @@ function form(c, o, preset = {}, opt = {}) {
 }
 function hooks(c, name, fm) {
   const E = fm.elements;
+  if (c === 'sanidade' && (name === 'produto' || name === 'data' || name === 'tipo')) {
+    const ids = E.animalId instanceof RadioNodeList || E.animalId?.type === 'checkbox' ? $$('input[name=animalId]:checked', fm).map(x => x.value) : [E.animalId?.value];
+    const soPets = ids.length && ids.every(id => { const a = get('animais', id); return a && isPet(a); });
+    const v = PET_VAC.find(x => x.m.test(E.produto.value)) || (soPets ? PET_VAC.find(x => x.tipo && x.tipo === E.tipo.value) : null);
+    if (v) { if (name === 'produto' && !E.tipo.value) E.tipo.value = v.tipo || 'Vacina'; if (E.data.value && (!E.proxima.value || E.proxima.dataset.auto)) { E.proxima.value = addDays(E.data.value, v.d); E.proxima.dataset.auto = 1; } }
+  }
+  if (c === 'sanidade' && name === 'proxima') delete E.proxima.dataset.auto;
   if ((c === 'aplicacoes' || c === 'pragas') && (name === 'talhao' || name === 'data') && !E.plantioId.value) {
     const p = plantioDe(E.talhao.value, E.data.value); if (p) { E.plantioId.value = p.id; if (c === 'aplicacoes' && !E.areaAplic.value && p.area) E.areaAplic.value = p.area; }
   }
@@ -512,6 +532,34 @@ function vReproducao() {
   <div class="grid">${list.length ? list.map(({ a, r }) => `<div class="card ficha${r.secPrev && diff(r.secPrev) <= 0 ? ' alerta' : ''}">${fichaRepro(a, r)}</div>`).join('') : vazio('Nenhuma fêmea cadastrada. No cadastro do animal, marque o sexo “Fêmea”.')}</div>
   <h3 class="sec">Últimos eventos</h3><div class="list">${ev.length ? ev.map(e => { const a = get('animais', e.animalId); return `<button class="it" data-edit="reproducao:${esc(e.id)}"><div class="tx"><b>${esc(e.tipo)} · ${esc(a ? a.nome : '—')}</b><small>${dt(e.data)}${e.touro ? ' · ' + esc(e.touro) : ''}${e.resultado ? ' · ' + esc(e.resultado) : ''}${e.criaNome ? ' · cria: ' + esc(e.criaNome) : ''}</small></div></button>`; }).join('') : vazio('Nenhum evento ainda.')}</div>`;
 }
+function idadeLonga(n) {
+  if (!n) return 'não informada';
+  const d = parse(n), h = new Date(); let m = (h.getFullYear() - d.getFullYear()) * 12 + h.getMonth() - d.getMonth(); if (h.getDate() < d.getDate()) m--;
+  if (m < 0) return '—'; if (m < 1) return `${-diff(n)} dias`;
+  const a = Math.floor(m / 12), r = m % 12;
+  return [a ? `${a} ${a === 1 ? 'ano' : 'anos'}` : '', r ? `${r} ${r === 1 ? 'mês' : 'meses'}` : ''].filter(Boolean).join(' e ');
+}
+function vacinasPet(a) {
+  const san = S.sanidade.filter(x => x.animalId === a.id).sort(byDateDesc('data'));
+  return PET_VAC.filter(v => !v.esp || v.esp === a.especie).map(v => {
+    const ult = san.find(x => v.m.test(x.produto || '') || (v.tipo && x.tipo === v.tipo && !PET_VAC.some(o => o !== v && o.m.test(x.produto || ''))));
+    const prox = ult ? (ult.proxima || addDays(ult.data, v.d)) : null;
+    return { v, ult, prox, d: prox ? diff(prox) : null };
+  });
+}
+function vPets() {
+  const list = S.animais.filter(a => isPet(a) && (filt === 'inativos' ? !ativo(a) : ativo(a)) && match(a)).sort(cmpNome);
+  const atras = list.flatMap(a => vacinasPet(a).filter(x => x.ult && x.d < 0)).length;
+  return `<div class="bar"><h2>Cães e gatos</h2><input class="search" id="q" type="search" placeholder="Buscar…" value="${esc(q)}" aria-label="Buscar"><button class="btn" id="npet">+ Cão ou gato</button></div>
+  ${chips([['', 'Ativos'], ['inativos', 'Que já não estão']])}
+  ${atras ? `<div class="card warn"><b>${atras} vacina(s) ou remédio(s) atrasado(s).</b> Veja os itens em vermelho.</div>` : ''}
+  <div class="grid">${list.length ? list.map(a => `<div class="card ficha"><div class="fh">${avatar(a)}<div class="tx"><b>${esc(LBL.animais(a))}</b><small>${esc([a.especie === 'Cão' ? 'Cachorro' : 'Gato', a.raca, a.sexo].filter(Boolean).join(' · '))}</small></div></div>
+    <div class="fl"><span>Idade</span><b>${esc(idadeLonga(a.nascimento))}${a.nascimento ? ` <small>(nasceu ${dt(a.nascimento)})</small>` : ''}</b></div>
+    ${vacinasPet(a).map(x => `<div class="fl ${x.d == null ? '' : x.d < 0 ? 'hr' : x.d <= 30 ? 'hl' : ''}"><span>${esc(x.v.n)}</span><b>${x.ult ? `${dt(x.ult.data)} <small>· próxima ${dt(x.prox)} (${quando(x.d)})</small>` : '<small>não anotada</small>'}</b></div>`).join('')}
+    <div class="fa"><button class="btn sm" data-vac="${esc(a.id)}">+ Vacina / remédio</button><button class="btn sm sec" data-open="an:${esc(a.id)}">Ver tudo</button></div></div>`).join('')
+    : vazio('Nenhum cão ou gato cadastrado. Toque em “+ Cão ou gato”.')}</div>
+  <p class="mut small">A próxima dose é preenchida sozinha: vacinas a cada 1 ano, vermífugo a cada 3 meses e antipulgas a cada 1 mês. Dá para mudar a data no registro, por exemplo nas doses de filhote, conforme o veterinário indicar.</p>`;
+}
 function vSanidade() {
   const tipos = [...new Set(S.sanidade.map(s => s.tipo).filter(Boolean))];
   const list = S.sanidade.filter(s => (!filt || s.tipo === filt) && match({ ...s, a: get('animais', s.animalId)?.nome })).sort(byDateDesc('data'));
@@ -530,7 +578,7 @@ function animalDetail(id) {
   ${(a.fotos || []).length ? `<div class="gal">${a.fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>` : ''}
   ${car ? `<div class="card warn">Leite em carência até <b>${dt(car.fim)}</b> (${esc(car.produto)}). Não entregar ao laticínio.</div>` : ''}
   ${femea(a) && ['Bovino', 'Suíno', 'Equino', 'Ovino', 'Caprino'].includes(a.especie) ? `<div class="card ficha">${fichaRepro(a, r, true)}</div>` : ''}
-  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${idade(a.nascimento)})` : '—'}</dd>
+  <dl class="dl"><dt>Nascimento</dt><dd>${a.nascimento ? `${dt(a.nascimento)} (${isPet(a) ? idadeLonga(a.nascimento) : idade(a.nascimento)})` : '—'}</dd>
   ${+a.quantidade > 1 ? `<dt>Quantidade</dt><dd>${num(a.quantidade)}</dd>` : ''}<dt>Mãe / pai</dt><dd>${esc(a.mae || '—')} / ${esc(a.pai || '—')}</dd>
   <dt>Origem</dt><dd>${esc(a.origem || '—')}${a.valorCompra ? ' · ' + brl(a.valorCompra) : ''}</dd><dt>Situação</dt><dd>${esc(a.status || 'Ativo')}</dd>
   ${lv30.dias ? `<dt>Leite</dt><dd>média ${num(lv.media, 1)} L/dia (7 dias) · ${num(lv30.media, 1)} L/dia (30 dias)</dd>` : ''}
@@ -903,7 +951,7 @@ function syncTxt() {
   if (state.pending) return ['Enviando…', 'w'];
   return ['Sincronizado', 'ok'];
 }
-const VIEWS = { rebanho: vRebanho, reproducao: vReproducao, sanidade: vSanidade, ordenha: vOrdenha, laticinio: vLaticinio, qualidade: vQualidade, areas: vAreas, plantios: vPlantios, aplicacoes: vAplicacoes, pragas: vPragas, vendas: vVendas, financeiro: vFinanceiro, estoque: vEstoque, maquinas: vMaquinas, relatorios: vRelatorios, familia: vFamilia };
+const VIEWS = { pets: vPets, rebanho: vRebanho, reproducao: vReproducao, sanidade: vSanidade, ordenha: vOrdenha, laticinio: vLaticinio, qualidade: vQualidade, areas: vAreas, plantios: vPlantios, aplicacoes: vAplicacoes, pragas: vPragas, vendas: vVendas, financeiro: vFinanceiro, estoque: vEstoque, maquinas: vMaquinas, relatorios: vRelatorios, familia: vFamilia };
 function render() {
   const app = $('#app');
   if (!state.ready) { app.innerHTML = `<div class="login"><div class="lh">${LOGO}<p>Carregando…</p></div></div>`; return; }
@@ -931,6 +979,7 @@ function render() {
   if (sub === 'ordenha' && view === 'leite') bindOrdenha();
   if (sub === 'relatorios') bindRel();
   if (sub === 'familia') bindFamilia();
+  const np = $('#npet'); if (np) np.onclick = () => form('animais', null, { especie: 'Cão', categoria: 'Adulto' });
   if (sub === 'financeiro') { $('#finm').onchange = e => { finMes = e.target.value; render(); }; $('#fauto').onchange = e => { incluirAuto = e.target.checked; try { localStorage.setItem('cf:auto', incluirAuto ? '1' : '0'); } catch (x) {} render(); }; }
   const bi = $('#binst'); if (bi) bi.onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; render(); };
   const bn = $('#bnoinst'); if (bn) bn.onclick = () => { try { localStorage.setItem('cf:noinst', '1'); } catch (e) {} render(); };
@@ -939,8 +988,9 @@ function render() {
 
 /* ================= eventos globais ================= */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-acao],[data-new],[data-open],[data-edit],[data-f],[data-go],[data-turno],[data-dia]'); if (!t || !$('#app').contains(t)) return;
+  const t = e.target.closest('[data-vac],[data-acao],[data-new],[data-open],[data-edit],[data-f],[data-go],[data-turno],[data-dia]'); if (!t || !$('#app').contains(t)) return;
   const d = t.dataset;
+  if (d.vac) { form('sanidade', null, { animalId: d.vac }); return; }
   if (d.acao) { const i = d.acao.lastIndexOf(':'); form('reproducao', null, { animalId: d.acao.slice(i + 1), tipo: d.acao.slice(0, i) }); return; }
   if (d.new) {
     const need = { sanidade: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], reproducao: ['animais', 'Cadastre um animal primeiro', 'animais/rebanho'], maqreg: ['maquinas', 'Cadastre uma máquina primeiro', 'gestao/maquinas'] }[d.new];
